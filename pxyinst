@@ -35,16 +35,32 @@ if ! command -v git >/dev/null || ! command -v ssh >/dev/null || ! command -v ss
     sudo apt-get install -y git openssh-client
 fi
 
-# Use the dedicated PXY deploy key automatically. No interactive key creation or approval prompts.
-key="$HOME/.ssh/pxy_deploy_key"
-[[ -f "$key" && -f "$key.pub" ]] || fail "PXY deploy key not found at $key. Install the approved key pair before running the installer."
+# Create or reuse one dedicated PXY deploy key. Never fall back to a general GitHub key.
+ssh_dir="$HOME/.ssh"
+key="$ssh_dir/pxy_deploy_key"
+mkdir -p "$ssh_dir"
+chmod 700 "$ssh_dir"
+if [[ ! -e "$key" && ! -e "$key.pub" ]]; then
+    command -v ssh-keygen >/dev/null || fail "ssh-keygen is required to create the PXY deploy key."
+    log "Generating a dedicated Ed25519 PXY deploy key."
+    ssh-keygen -q -t ed25519 -N '' -f "$key" -C "pxy@$(hostname)" </dev/null
+elif [[ ! -f "$key" || ! -f "$key.pub" ]]; then
+    fail "Incomplete PXY deploy-key pair. Expected both $key and $key.pub; refusing to overwrite either file."
+fi
+chmod 600 "$key"
+chmod 644 "$key.pub"
 ssh_command="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new"
 clone_config=(--config "core.sshCommand=$ssh_command")
 
-log "Checking GitHub access to the PXY repository with the approved deploy key."
-if ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; then
-    fail "GitHub authentication failed with $key: $probe. Check that its public key is enabled as a read-only deploy key on the PXY repository."
-fi
+log "Checking GitHub access to the PXY repository with the dedicated deploy key."
+while ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; do
+    log "GitHub access is not available yet: $probe"
+    log "Add this public key as a read-only deploy key on the PXY repository:"
+    printf '%s\\n' "https://github.com/PreciseXceleratedYield/PXY/settings/keys"
+    cat "$key.pub"
+    printf '[PXY] After adding/checking the key in GitHub, press Enter to retry (Ctrl+C to cancel): '
+    IFS= read -r _
+done
 log "GitHub access verified. Continuing installation."
 
 touch "$HOME/.hushlogin"
