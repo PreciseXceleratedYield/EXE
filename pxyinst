@@ -35,65 +35,17 @@ if ! command -v git >/dev/null || ! command -v ssh >/dev/null || ! command -v ss
     sudo apt-get install -y git openssh-client
 fi
 
-ssh_command="${GIT_SSH_COMMAND:-ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new}"
-clone_config=()
-if [[ -d "$ROOT/.git" && -z "${GIT_SSH_COMMAND:-}" ]]; then
-    saved_ssh_command=$(git -C "$ROOT" config --local --get core.sshCommand || true)
-    if [[ -n "$saved_ssh_command" ]]; then
-        ssh_command="$saved_ssh_command"
-        clone_config=(--config "core.sshCommand=$ssh_command")
-    fi
-fi
-log "Checking GitHub access to the PXY repository."
+# Use the dedicated PXY deploy key automatically. No interactive key creation or approval prompts.
+key="$HOME/.ssh/pxy_deploy_key"
+[[ -f "$key" && -f "$key.pub" ]] || fail "PXY deploy key not found at $key. Install the approved key pair before running the installer."
+ssh_command="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new"
+clone_config=(--config "core.sshCommand=$ssh_command")
+
+log "Checking GitHub access to the PXY repository with the approved deploy key."
 if ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; then
-    if [[ "$probe" != *"Permission denied (publickey)"* && "$probe" != *"Repository not found"* ]]; then
-        fail "GitHub access check failed: $probe"
-    fi
-
-    key="$HOME/.ssh/pxy_deploy_key"
-    # Prefer the dedicated PXY deploy key; retain compatibility with older installs.
-    if [[ ! -e "$key" && ! -e "$key.pub" && -f "$HOME/.ssh/pxy_github" && -f "$HOME/.ssh/pxy_github.pub" ]]; then
-        key="$HOME/.ssh/pxy_github"
-    fi
-    mkdir -p -m 700 "$HOME/.ssh"
-    if [[ ! -e "$key" && ! -e "$key.pub" ]]; then
-        ssh-keygen -q -t ed25519 -N '' -f "$key" -C "pxy@$(hostname)" </dev/null
-    fi
-    [[ -f "$key" && -f "$key.pub" ]] || fail "Incomplete deploy key at $key. Restore the matching key files before retrying."
-
-    printf -v quoted_key '%q' "$key"
-    ssh_command="ssh -i $quoted_key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new"
-    if ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; then
-        if [[ "$probe" != *"Permission denied (publickey)"* && "$probe" != *"Repository not found"* ]]; then
-            fail "GitHub deploy-key check failed: $probe"
-        fi
-        log "Add this public key as a read-only deploy key:"
-        log "https://github.com/PreciseXceleratedYield/PXY/settings/keys"
-        cat "$key.pub"
-        [[ -t 0 ]] || fail "Approve the deploy key, then rerun the installer in a terminal."
-        while true; do
-            if ! read -r -p "[PXY] Have you added the deploy key on GitHub? [yes/no] " answer; then
-                fail "No response. Approve the deploy key and rerun the installer."
-            fi
-            case "${answer,,}" in
-                y|yes)
-                    if probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; then
-                        log "GitHub access verified. Continuing installation."
-                        break
-                    fi
-                    log "GitHub access is still unavailable: $probe"
-                    log "Check that you added the public key to the PXY repository."
-                    ;;
-                n|no)
-                    log "Installation stopped. Rerun it after approving the deploy key."
-                    exit 1
-                    ;;
-                *) log "Please enter yes or no." ;;
-            esac
-        done
-    fi
-    clone_config=(--config "core.sshCommand=$ssh_command")
+    fail "GitHub authentication failed with $key: $probe. Check that its public key is enabled as a read-only deploy key on the PXY repository."
 fi
+log "GitHub access verified. Continuing installation."
 
 touch "$HOME/.hushlogin"
 sudo -v
