@@ -56,7 +56,7 @@ log "Checking GitHub access to the PXY repository with the dedicated deploy key.
 while ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; do
     log "GitHub access is not available yet: $probe"
     log "Add this public key as a read-only deploy key on the PXY repository:"
-    printf '%s\\n' "https://github.com/PreciseXceleratedYield/PXY/settings/keys"
+    printf '%s\n' "https://github.com/PreciseXceleratedYield/PXY/settings/keys"
     cat "$key.pub"
     printf '[PXY] After adding/checking the key in GitHub, press Enter to retry (Ctrl+C to cancel): '
     IFS= read -r _
