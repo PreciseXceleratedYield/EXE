@@ -122,13 +122,17 @@ for file in "$APP"/*; do
 done
 log "Installed commands in $BIN"
 
-[[ -f "$ROOT/.bashrc" ]] || fail "Missing Git-managed $ROOT/.bashrc"
-if [[ -f "$HOME/.bashrc" ]] && ! cmp -s "$ROOT/.bashrc" "$HOME/.bashrc"; then
-    backup="$HOME/.bashrc.pxy-backup-$(date +%Y%m%d-%H%M%S)"
-    cp -p "$HOME/.bashrc" "$backup"
-    log "Backed up previous .bashrc: $backup"
+if [[ -f "$ROOT/.bashrc" ]]; then
+    if [[ -f "$HOME/.bashrc" ]] && ! cmp -s "$ROOT/.bashrc" "$HOME/.bashrc"; then
+        backup="$HOME/.bashrc.pxy-backup-$(date +%Y%m%d-%H%M%S)"
+        cp -p "$HOME/.bashrc" "$backup"
+        log "Backed up previous .bashrc: $backup"
+    fi
+    install -m 644 "$ROOT/.bashrc" "$HOME/.bashrc"
+    log "Installed the repository-managed Bash configuration."
+else
+    log "No repository-managed .bashrc found; keeping the Ubuntu user's existing Bash configuration."
 fi
-install -m 644 "$ROOT/.bashrc" "$HOME/.bashrc"
 log "Login will show the copyright notice from syscprtpxy.py (if dependencies are available)."
 
 # Run the checkout updater directly so PATH cannot select an older copy.
