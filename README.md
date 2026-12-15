@@ -97,5 +97,29 @@ Over the centuries, the Bhagavad Gita has left an indelible mark on philosophy, 
 Conclusion:
 
 The Bhagavad Gita, with its timeless teachings, serves as a beacon of wisdom, guiding individuals on the journey of self-discovery and spiritual realization. Its relevance persists through the ages, inviting seekers to delve into its verses and discover profound truths that transcend the boundaries of time and culture. The Gita stands as a testament to the perennial quest for meaning, purpose, and the eternal truths that underpin the human experience.
+## PXYADM — clean reinstall (macOS)
 
+Run this on the Mac to remove the previous PXYADM executable and its dedicated local state, then install the current launcher:
 
+```bash
+rm -f "$HOME/.local/bin/pxyadm" "$HOME/pxyadm-new"
+rm -rf "$HOME/.config/pxyadm" "$HOME/.cache/pxyadm" \
+  "$HOME/.local/share/pxyadm" "$HOME/.local/state/pxyadm" "$HOME/.pxyadm"
+
+mkdir -p "$HOME/.local/bin"
+curl -fsSL --connect-timeout 15 --max-time 60 \
+  https://raw.githubusercontent.com/PreciseXceleratedYield/EXE/main/pxyadm \
+  -o /tmp/pxyadm-new
+chmod 700 /tmp/pxyadm-new
+/tmp/pxyadm-new -reset
+```
+
+Open a new terminal (or run `source ~/.zshrc`) if `~/.local/bin` was newly added to PATH, then start first-time setup:
+
+```bash
+pxyadm
+```
+
+Enter the server address and SSH username when prompted. PXYADM creates a fresh dedicated Ed25519 key and installs its public key on the server using `ssh-copy-id`. The server may request its SSH password once.
+
+**Scope:** this cleanup removes PXYADM-owned files on the Mac only. It deliberately preserves shared SSH keys and `~/.ssh/known_hosts`. Any old PXYADM public-key line already installed in the server's `~/.ssh/authorized_keys` is not removed by this local cleanup; remove that old line separately when server access is available.
