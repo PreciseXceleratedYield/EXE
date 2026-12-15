@@ -109,3 +109,16 @@ bash -c 'set -eu; rm -f "$HOME/.local/bin/pxyadm" "$HOME/pxyadm-new" /tmp/pxyadm
 When prompted, enter server `52.140.113.147` and username `pxy`. The installer generates a new dedicated Ed25519 key and uses `ssh-copy-id` to authorize it; the server may request the account password once. Successful setup verifies key-based SSH access before saving the connection.
 
 **Scope and safety:** this command removes PXYADM-owned files on the Mac only. It preserves shared keys in `~/.ssh`, `known_hosts`, and unrelated SSH configuration. It does not remove the old PXYADM public-key line from the server's `~/.ssh/authorized_keys`; that remote cleanup must be done separately after access is restored.
+
+## PXYINST — one-command fresh install (Ubuntu)
+
+From your Mac, first connect to the Ubuntu server as the normal PXY user, then run this single command in that server's terminal. It downloads the current installer from the EXE `main` branch and starts it:
+
+```bash
+bash -c 'set -Eeuo pipefail; tmp="$(mktemp "$HOME/pxyinst.XXXXXX")"; trap '''rm -f "$tmp"''' EXIT; curl -fsSL --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/PreciseXceleratedYield/EXE/main/pxyinst -o "$tmp"; chmod 700 "$tmp"; bash "$tmp"'
+```
+
+The installer is designed for Ubuntu/Debian and must run as the normal `pxy` user, not root. It requests sudo when needed. It creates or reuses the dedicated GitHub deploy key at `~/.ssh/pxy_deploy_key`; if GitHub access is not yet authorized, it prints the public key and the PXY repository Deploy Keys URL, waits while you add the key, and retries.
+
+**Reinstall safety:** the installer stops the existing PXY runtime before replacing it, clones and validates a fresh checkout, and moves the previous `~/PXY` checkout and `~/env` Python environment into a timestamped backup before installing. It then installs dependencies, runs `pxyupdate` twice, and configures/starts the watchdog and (by default) the WebPXY HTTP proxy. Use `--no-web-http` after the downloaded script name if you intentionally want to skip the HTTP proxy setup. It does not delete the previous backup or your SSH keys.
+
