@@ -112,6 +112,7 @@ curl -fsSL --connect-timeout 15 --max-time 60 \
   -o /tmp/pxyadm-new
 chmod 700 /tmp/pxyadm-new
 /tmp/pxyadm-new -reset
+rm -f /tmp/pxyadm-new
 ```
 
 Open a new terminal (or run `source ~/.zshrc`) if `~/.local/bin` was newly added to PATH, then start first-time setup:
