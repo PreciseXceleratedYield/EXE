@@ -75,7 +75,7 @@ case "${1:-}" in
         [ -f "$CONFIG_FILE" ] || { echo "PXYADM is not configured yet. Run pxyadm first." >&2; exit 1; }
         old_user="$(sed -n '2p' "$CONFIG_FILE")"
         [[ "$old_user" =~ ^[A-Za-z_][A-Za-z0-9_.-]*$ ]] || { echo "Invalid saved SSH username." >&2; exit 1; }
-        temporary="$CONFIG_FILE.tmp.$"
+        temporary="$(mktemp "${CONFIG_FILE}.tmp.XXXXXX")" || exit 1
         printf '%s\n%s\n' "$new_server" "$old_user" > "$temporary" || exit 1
         chmod 600 "$temporary" && mv -f -- "$temporary" "$CONFIG_FILE" || { rm -f -- "$temporary"; exit 1; }
         echo "PXYADM server updated to $new_server. Existing SSH key preserved."
