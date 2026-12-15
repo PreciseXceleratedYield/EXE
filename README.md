@@ -97,30 +97,15 @@ Over the centuries, the Bhagavad Gita has left an indelible mark on philosophy, 
 Conclusion:
 
 The Bhagavad Gita, with its timeless teachings, serves as a beacon of wisdom, guiding individuals on the journey of self-discovery and spiritual realization. Its relevance persists through the ages, inviting seekers to delve into its verses and discover profound truths that transcend the boundaries of time and culture. The Gita stands as a testament to the perennial quest for meaning, purpose, and the eternal truths that underpin the human experience.
-## PXYADM — clean reinstall (macOS)
 
-Run this on the Mac to remove the previous PXYADM executable and its dedicated local state, then install the current launcher:
+## PXYADM — one-command clean reinstall (macOS)
 
-```bash
-rm -f "$HOME/.local/bin/pxyadm" "$HOME/pxyadm-new"
-rm -rf "$HOME/.config/pxyadm" "$HOME/.cache/pxyadm" \
-  "$HOME/.local/share/pxyadm" "$HOME/.local/state/pxyadm" "$HOME/.pxyadm"
-
-mkdir -p "$HOME/.local/bin"
-curl -fsSL --connect-timeout 15 --max-time 60 \
-  https://raw.githubusercontent.com/PreciseXceleratedYield/EXE/main/pxyadm \
-  -o /tmp/pxyadm-new
-chmod 700 /tmp/pxyadm-new
-/tmp/pxyadm-new -reset
-rm -f /tmp/pxyadm-new
-```
-
-Open a new terminal (or run `source ~/.zshrc`) if `~/.local/bin` was newly added to PATH, then start first-time setup:
+Use this single terminal command for the complete local reinstall and first-time connection setup. It removes only PXYADM-owned local files, downloads and installs the current launcher, then starts the interactive setup:
 
 ```bash
-pxyadm
+bash -c 'set -eu; rm -f "$HOME/.local/bin/pxyadm" "$HOME/pxyadm-new" /tmp/pxyadm-new; rm -rf "$HOME/.config/pxyadm" "$HOME/.cache/pxyadm" "$HOME/.local/share/pxyadm" "$HOME/.local/state/pxyadm" "$HOME/.pxyadm"; mkdir -p "$HOME/.local/bin"; curl -fsSL --connect-timeout 15 --max-time 60 https://raw.githubusercontent.com/PreciseXceleratedYield/EXE/main/pxyadm -o /tmp/pxyadm-new; chmod 700 /tmp/pxyadm-new; /tmp/pxyadm-new -reset; rm -f /tmp/pxyadm-new; export PATH="$HOME/.local/bin:$PATH"; exec "$HOME/.local/bin/pxyadm"'
 ```
 
-Enter the server address and SSH username when prompted. PXYADM creates a fresh dedicated Ed25519 key and installs its public key on the server using `ssh-copy-id`. The server may request its SSH password once.
+When prompted, enter server `52.140.113.147` and username `pxy`. The installer generates a new dedicated Ed25519 key and uses `ssh-copy-id` to authorize it; the server may request the account password once. Successful setup verifies key-based SSH access before saving the connection.
 
-**Scope:** this cleanup removes PXYADM-owned files on the Mac only. It deliberately preserves shared SSH keys and `~/.ssh/known_hosts`. Any old PXYADM public-key line already installed in the server's `~/.ssh/authorized_keys` is not removed by this local cleanup; remove that old line separately when server access is available.
+**Scope and safety:** this command removes PXYADM-owned files on the Mac only. It preserves shared keys in `~/.ssh`, `known_hosts`, and unrelated SSH configuration. It does not remove the old PXYADM public-key line from the server's `~/.ssh/authorized_keys`; that remote cleanup must be done separately after access is restored.
