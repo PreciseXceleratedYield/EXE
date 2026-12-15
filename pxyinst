@@ -50,7 +50,11 @@ if ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" H
         fail "GitHub access check failed: $probe"
     fi
 
-    key="$HOME/.ssh/pxy_github"
+    key="$HOME/.ssh/pxy_deploy_key"
+    # Prefer the dedicated PXY deploy key; retain compatibility with older installs.
+    if [[ ! -e "$key" && ! -e "$key.pub" && -f "$HOME/.ssh/pxy_github" && -f "$HOME/.ssh/pxy_github.pub" ]]; then
+        key="$HOME/.ssh/pxy_github"
+    fi
     mkdir -p -m 700 "$HOME/.ssh"
     if [[ ! -e "$key" && ! -e "$key.pub" ]]; then
         ssh-keygen -q -t ed25519 -N '' -f "$key" -C "pxy@$(hostname)" </dev/null
