@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# PXY installer: fresh setup with a recoverable backup of any prior installation.
-# Stops an existing PXY runtime before replacing its files.
+# PXY installer: clean setup; removes the prior PXY checkout and venv first.
+# Stops an existing PXY runtime before deleting its files.
 set -Eeuo pipefail
 ROOT="$HOME/PXY"
 APP="$ROOT/pxy"
@@ -26,8 +26,37 @@ if (( web_http )) && [[ ! -d /run/systemd/system ]]; then
     fail "HTTP proxy setup requires systemd. Use --no-web-http to skip it."
 fi
 
-if [[ -e "$ROOT" && ! -d "$ROOT/.git" ]]; then
-    fail "$ROOT exists but is not a Git checkout; refusing to overwrite it."
+pxy_is_running() {
+    systemctl is-active --quiet pxywatch.service 2>/dev/null ||
+        pgrep -u "$EUID" -f '[s]ysexepxy[.]py|[n]ode .*pxy[.]js|[/]pxy/sys/exe/exe[a-z]*pxy[.]py' >/dev/null ||
+        tmux has-session -t '=pxy-engine' 2>/dev/null ||
+        tmux has-session -t '=pxy-web' 2>/dev/null
+}
+
+# Stop the old runtime first, then remove both old directories BEFORE
+# installing OS packages, cloning the replacement, or creating the venv.
+if pxy_is_running; then
+    if [[ -x "$APP/pxywatch" ]]; then
+        log "Stopping the existing PXY watchdog, engine and WebPXY."
+        bash "$APP/pxywatch" stop ||
+            fail "PXY shutdown failed; no installation files were removed."
+    else
+        log "Stopping the existing PXY watchdog service."
+        sudo systemctl stop pxywatch.service ||
+            fail "Could not stop pxywatch.service; no installation files were removed."
+    fi
+    if pxy_is_running; then
+        fail "A PXY service or process is still running; no installation files were removed."
+    fi
+fi
+
+if [[ -e "$ROOT" || -L "$ROOT" ]]; then
+    log "Removing existing PXY directory before installation: $ROOT"
+    rm -rf -- "$ROOT"
+fi
+if [[ -e "$VENV" || -L "$VENV" ]]; then
+    log "Removing existing Python environment before installation: $VENV"
+    rm -rf -- "$VENV"
 fi
 
 if ! command -v git >/dev/null || ! command -v ssh >/dev/null || ! command -v ssh-keygen >/dev/null; then
@@ -78,33 +107,6 @@ GIT_SSH_COMMAND="$ssh_command" git clone "${clone_config[@]}" "$REPO" "$staging/
 [[ -f "$staging/PXY/pxy/pxy.js" && -f "$staging/PXY/pxy/sys/sysexepxy.py" && -f "$staging/PXY/pxy/pxywatch" ]] ||
     fail "Missing current PXY application files in the fresh clone."
 
-pxy_is_running() {
-    systemctl is-active --quiet pxywatch.service 2>/dev/null ||
-        pgrep -u "$EUID" -f '[s]ysexepxy[.]py|[n]ode .*pxy[.]js|[/]pxy/sys/exe/exe[a-z]*pxy[.]py' >/dev/null ||
-        tmux has-session -t '=pxy-engine' 2>/dev/null ||
-        tmux has-session -t '=pxy-web' 2>/dev/null
-}
-
-if pxy_is_running; then
-    log "Stopping the watchdog, engine and WebPXY before reinstalling."
-    bash "$staging/PXY/pxy/pxywatch" stop ||
-        fail "PXY shutdown failed. The current installation was not moved."
-    if pxy_is_running; then
-        fail "A PXY service or process is still running. The current installation was not moved."
-    fi
-fi
-
-# This is an explicit clean reinstall: discard the old checkout and venv
-# rather than retaining dated backups. PXY was stopped and the fresh clone
-# was validated above before any existing installation is removed.
-if [[ -e "$ROOT" || -L "$ROOT" ]]; then
-    log "Removing previous PXY checkout at $ROOT."
-    rm -rf -- "$ROOT"
-fi
-if [[ -e "$VENV" || -L "$VENV" ]]; then
-    log "Removing previous Python environment at $VENV."
-    rm -rf -- "$VENV"
-fi
 mv -- "$staging/PXY" "$ROOT"
 
 python3 -m venv "$VENV"
