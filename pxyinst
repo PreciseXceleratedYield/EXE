@@ -112,14 +112,9 @@ mv -- "$staging/PXY" "$ROOT"
 python3 -m venv "$VENV"
 "$VENV/bin/python3" -m pip install --upgrade pip
 [[ -f "$APP/pxyinstl" ]] || fail "Missing $APP/pxyinstl"
-# Remove the retired SDK first: it shares the neo_api_client import path with kotakneoapi.
-"$VENV/bin/python3" -m pip uninstall -y neo-api-client >/dev/null 2>&1 || true
-# Kotak's legacy SDK repository is public. Force an anonymous HTTPS clone
-# for pip so account-level SSH credentials and global URL rewrites cannot
-# turn this dependency fetch into an SSH-authenticated GitHub request.
-GIT_TERMINAL_PROMPT=0 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null \
-    "$VENV/bin/python3" -m pip install -r "$APP/pxyinstl"
-"$VENV/bin/python3" -c "from neo_api_client import NeoAPI; print(\"Kotak Neo SDK import verified\")"
+# Install the official Kotak Neo SDK from PyPI (legacy GitHub SDK was retired).
+"$VENV/bin/python3" -m pip install -r "$APP/pxyinstl"
+"$VENV/bin/python3" -c "from importlib.metadata import version; from neo_api_client import NeoAPI; v=version('kotakneoapi'); assert v == '3.0.13', f'Expected kotakneoapi 3.0.13, found {v}'; print(f'Kotak Neo SDK {v} import verified')"
 
 if [[ -f "$APP/pxy.json" ]]; then
     cp "$APP/pxy.json" "$APP/package.json"
