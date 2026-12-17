@@ -35,33 +35,35 @@ if ! command -v git >/dev/null || ! command -v ssh >/dev/null || ! command -v ss
     sudo apt-get install -y git openssh-client
 fi
 
-# Create or reuse one dedicated PXY deploy key. Never fall back to a general GitHub key.
+# Use a normal GitHub account SSH key, not a repository deploy key.
+# Keep this key dedicated to PXY installation; register its public half under
+# GitHub account Settings > SSH and GPG keys. Account access controls repository scope.
 ssh_dir="$HOME/.ssh"
-key="$ssh_dir/pxy_deploy_key"
+key="$ssh_dir/pxy_github_account"
 mkdir -p "$ssh_dir"
 chmod 700 "$ssh_dir"
 if [[ ! -e "$key" && ! -e "$key.pub" ]]; then
-    command -v ssh-keygen >/dev/null || fail "ssh-keygen is required to create the PXY deploy key."
-    log "Generating a dedicated Ed25519 PXY deploy key."
-    ssh-keygen -q -t ed25519 -N '' -f "$key" -C "pxy@$(hostname)" </dev/null
+    command -v ssh-keygen >/dev/null || fail "ssh-keygen is required to create the GitHub account SSH key."
+    log "Generating a dedicated Ed25519 GitHub account SSH key for this PXY server."
+    ssh-keygen -q -t ed25519 -N '' -f "$key" -C "pxy-github@$(hostname)" </dev/null
 elif [[ ! -f "$key" || ! -f "$key.pub" ]]; then
-    fail "Incomplete PXY deploy-key pair. Expected both $key and $key.pub; refusing to overwrite either file."
+    fail "Incomplete GitHub SSH key pair. Expected both $key and $key.pub; refusing to overwrite either file."
 fi
 chmod 600 "$key"
 chmod 644 "$key.pub"
 ssh_command="ssh -i $key -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new"
 clone_config=(--config "core.sshCommand=$ssh_command")
 
-log "Checking GitHub access to the PXY repository with the dedicated deploy key."
+log "Checking GitHub account SSH access to the PXY repository."
 while ! probe="$(GIT_SSH_COMMAND="$ssh_command" git ls-remote --exit-code "$REPO" HEAD 2>&1)"; do
     log "GitHub access is not available yet: $probe"
-    log "Add this public key as a read-only deploy key on the PXY repository:"
-    printf '%s\n' "https://github.com/PreciseXceleratedYield/PXY/settings/keys"
+    log "Add this public key to your GitHub account (not repository Deploy keys):"
+    printf '%s\n' "https://github.com/settings/keys"
     cat "$key.pub"
-    printf '[PXY] After adding/checking the key in GitHub, press Enter to retry (Ctrl+C to cancel): '
+    printf '[PXY] After adding the key to GitHub account SSH keys, press Enter to retry (Ctrl+C to cancel): '
     IFS= read -r _
 done
-log "GitHub access verified. Continuing installation."
+log "GitHub account SSH access verified. Continuing installation."
 
 touch "$HOME/.hushlogin"
 sudo -v
