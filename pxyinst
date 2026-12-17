@@ -107,7 +107,7 @@ python3 -m venv "$VENV"
 [[ -f "$APP/pxyinstl" ]] || fail "Missing $APP/pxyinstl"
 # Remove the retired SDK first: it shares the neo_api_client import path with kotakneoapi.
 "$VENV/bin/python3" -m pip uninstall -y neo-api-client >/dev/null 2>&1 || true
-"$VENV/bin/python3" -m pip install -r "$APP/pxyinstl"
+GIT_SSH_COMMAND="$ssh_command" "$VENV/bin/python3" -m pip install -r "$APP/pxyinstl"
 "$VENV/bin/python3" -c "from neo_api_client import NeoAPI; print(\"Kotak Neo SDK import verified\")"
 
 if [[ -f "$APP/pxy.json" ]]; then
